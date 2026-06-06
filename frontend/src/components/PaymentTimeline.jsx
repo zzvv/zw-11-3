@@ -3,7 +3,7 @@ import { CheckCircle, Clock, AlertCircle, Plus, Trash2 } from 'lucide-react'
 import axios from 'axios'
 import moment from 'moment'
 
-export default function PaymentTimeline({ contractId, amount }) {
+export default function PaymentTimeline({ contractId, amount, canAdd = true }) {
   const [plans, setPlans] = useState([])
   const [showAdd, setShowAdd] = useState(false)
   const [newPlan, setNewPlan] = useState({ nodeName: '', amount: '', dueDate: '', condition: '' })
@@ -55,10 +55,12 @@ export default function PaymentTimeline({ contractId, amount }) {
           计划付款: <span className="font-semibold">{totalPlanned.toLocaleString()}</span> 元 / 合同金额 {amount?.toLocaleString()} 元
           <span className="ml-4">已付: <span className="font-semibold text-success-600">{totalPaid.toLocaleString()}</span> 元</span>
         </div>
-        <button onClick={() => setShowAdd(!showAdd)} className="btn-primary text-sm">
-          <Plus size={14} />
-          添加节点
-        </button>
+        {canAdd && (
+          <button onClick={() => setShowAdd(!showAdd)} className="btn-primary text-sm">
+            <Plus size={14} />
+            添加节点
+          </button>
+        )}
       </div>
 
       {showAdd && (

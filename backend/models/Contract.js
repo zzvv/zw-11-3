@@ -20,6 +20,14 @@ const contractSchema = new mongoose.Schema({
   expiryDate: { type: Date, required: true },
   paymentMethod: { type: String, enum: ['一次性', '分期', '里程碑'], required: true },
   status: { type: String, enum: ['执行中', '已到期', '已终止', '已归档'], default: '执行中' },
+  approvalStatus: { type: String, enum: ['草稿', '审批中', '已审批', '已驳回'], default: '草稿' },
+  approvalHistory: [{
+    action: { type: String, enum: ['提交审批', '审批通过', '审批驳回'], required: true },
+    approver: { type: String, required: true },
+    comment: { type: String },
+    timestamp: { type: Date, default: Date.now }
+  }],
+  rejectReason: { type: String },
   executedAmount: { type: Number, default: 0 },
   remainingAmount: { type: Number, default: 0 },
   executionPercent: { type: Number, default: 0 },

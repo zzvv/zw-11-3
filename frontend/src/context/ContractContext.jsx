@@ -66,6 +66,24 @@ export const ContractProvider = ({ children }) => {
     return res.data
   }
 
+  const submitApproval = async (id, data) => {
+    const res = await axios.post(`${API_BASE}/contracts/${id}/submit-approval`, data)
+    await fetchContracts()
+    return res.data
+  }
+
+  const approveContract = async (id, data) => {
+    const res = await axios.post(`${API_BASE}/contracts/${id}/approve`, data)
+    await fetchContracts()
+    return res.data
+  }
+
+  const rejectContract = async (id, data) => {
+    const res = await axios.post(`${API_BASE}/contracts/${id}/reject`, data)
+    await fetchContracts()
+    return res.data
+  }
+
   useEffect(() => {
     fetchContracts()
     fetchStats()
@@ -76,7 +94,8 @@ export const ContractProvider = ({ children }) => {
     <ContractContext.Provider value={{
       contracts, stats, alerts, loading,
       fetchContracts, fetchStats, fetchAlerts,
-      createContract, updateContract, deleteContract, importContracts
+      createContract, updateContract, deleteContract, importContracts,
+      submitApproval, approveContract, rejectContract
     }}>
       {children}
     </ContractContext.Provider>

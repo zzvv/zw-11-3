@@ -6,11 +6,12 @@ const ChangeRecord = require('../models/ChangeRecord');
 // 获取合同列表（支持筛选排序）
 router.get('/', async (req, res) => {
   try {
-    const { type, status, minAmount, maxAmount, expiryStart, expiryEnd, sortBy, order, keyword } = req.query;
+    const { type, status, approvalStatus, minAmount, maxAmount, expiryStart, expiryEnd, sortBy, order, keyword } = req.query;
     const filter = {};
 
     if (type) filter.type = type;
     if (status) filter.status = status;
+    if (approvalStatus) filter.approvalStatus = approvalStatus;
     if (minAmount || maxAmount) {
       filter.amount = {};
       if (minAmount) filter.amount.$gte = Number(minAmount);
@@ -66,8 +67,94 @@ router.post('/', async (req, res) => {
 // 更新合同
 router.put('/:id', async (req, res) => {
   try {
-    const contract = await Contract.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const contract = await Contract.findById(req.params.id);
     if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+    
+    if (contract.approvalStatus === '审批中' || contract.approvalStatus === '已审批') {
+      return res.status(400).json({ success: false, message: '审批中或已审批的合同不允许编辑' });
+    }
+    
+    const updated = await Contract.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 提交审批
+router.post('/:id/submit-approval', async (req, res) => {
+  try {
+    const { submitter } = req.body;
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+    
+    if (contract.approvalStatus !== '草稿' && contract.approvalStatus !== '已驳回') {
+      return res.status(400).json({ success: false, message: '当前状态不允许提交审批' });
+    }
+    
+    contract.approvalStatus = '审批中';
+    contract.rejectReason = undefined;
+    contract.approvalHistory.push({
+      action: '提交审批',
+      approver: submitter || '提交人',
+      comment: req.body.comment,
+      timestamp: new Date()
+    });
+    
+    await contract.save();
+    res.json({ success: true, data: contract });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 审批通过
+router.post('/:id/approve', async (req, res) => {
+  try {
+    const { approver, comment } = req.body;
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+    
+    if (contract.approvalStatus !== '审批中') {
+      return res.status(400).json({ success: false, message: '只有审批中的合同才能审批通过' });
+    }
+    
+    contract.approvalStatus = '已审批';
+    contract.approvalHistory.push({
+      action: '审批通过',
+      approver: approver || '审批人',
+      comment,
+      timestamp: new Date()
+    });
+    
+    await contract.save();
+    res.json({ success: true, data: contract });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+// 审批驳回
+router.post('/:id/reject', async (req, res) => {
+  try {
+    const { approver, reason, comment } = req.body;
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+    
+    if (contract.approvalStatus !== '审批中') {
+      return res.status(400).json({ success: false, message: '只有审批中的合同才能审批驳回' });
+    }
+    
+    contract.approvalStatus = '已驳回';
+    contract.rejectReason = reason;
+    contract.approvalHistory.push({
+      action: '审批驳回',
+      approver: approver || '审批人',
+      comment: comment || reason,
+      timestamp: new Date()
+    });
+    
+    await contract.save();
     res.json({ success: true, data: contract });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

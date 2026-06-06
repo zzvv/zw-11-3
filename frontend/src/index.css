@@ -37,6 +37,14 @@
   .btn-danger:hover {
     background-color: theme('colors.danger.700');
   }
+  .btn-success {
+    @apply btn;
+    background-color: theme('colors.success.600');
+    color: white;
+  }
+  .btn-success:hover {
+    background-color: theme('colors.success.700');
+  }
   .card {
     @apply bg-white rounded-xl shadow-sm border border-gray-100 p-6;
   }

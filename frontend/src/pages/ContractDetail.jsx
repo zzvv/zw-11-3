@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Pencil, AlertTriangle } from 'lucide-react'
+import { ArrowLeft, Pencil, AlertTriangle, CheckCircle, XCircle, Send, GitCommit } from 'lucide-react'
 import axios from 'axios'
 import { useContracts } from '../context/ContractContext'
 import PaymentTimeline from '../components/PaymentTimeline'
 import ChangeTree from '../components/ChangeTree'
 import ProgressBar from '../components/ProgressBar'
 import ContractForm from '../components/ContractForm'
+import ApprovalDialog from '../components/ApprovalDialog'
 import moment from 'moment'
 
 export default function ContractDetail() {
@@ -17,6 +18,7 @@ export default function ContractDetail() {
   const [loading, setLoading] = useState(true)
   const [showEdit, setShowEdit] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
+  const [showApproval, setShowApproval] = useState(null)
 
   useEffect(() => {
     fetchContract()
@@ -40,16 +42,39 @@ export default function ContractDetail() {
     navigate('/contracts')
   }
 
+  const handleApprovalClose = (success) => {
+    setShowApproval(null)
+    if (success) fetchContract()
+  }
+
   if (loading) return <div className="text-center py-12 text-gray-400">加载中...</div>
   if (!contract) return <div className="text-center py-12 text-gray-400">合同不存在</div>
+
+  const approvalStatus = contract.approvalStatus || '草稿'
+  const canEdit = approvalStatus === '草稿' || approvalStatus === '已驳回'
+  const canSubmitApproval = approvalStatus === '草稿' || approvalStatus === '已驳回'
+  const canApprove = approvalStatus === '审批中'
+  const canAddPayments = approvalStatus === '已审批'
+  const canMakeChanges = approvalStatus === '已审批'
 
   const daysUntilExpiry = moment(contract.expiryDate).diff(moment(), 'days')
   const expiryAlert = contract.status === '执行中' && daysUntilExpiry <= 30
     ? { level: daysUntilExpiry <= 7 ? 'red' : 'yellow', text: `${daysUntilExpiry}天后到期` }
     : null
 
+  const getApprovalStatusStyle = (status) => {
+    switch (status) {
+      case '草稿': return 'bg-gray-100 text-gray-600'
+      case '审批中': return 'bg-warning-100 text-warning-700'
+      case '已审批': return 'bg-success-100 text-success-700'
+      case '已驳回': return 'bg-danger-100 text-danger-700'
+      default: return 'bg-gray-100 text-gray-600'
+    }
+  }
+
   const tabs = [
     { key: 'overview', label: '概览' },
+    { key: 'approvals', label: '审批记录' },
     { key: 'payments', label: '付款计划' },
     { key: 'changes', label: '变更记录' }
   ]
@@ -64,8 +89,11 @@ export default function ContractDetail() {
           </button>
           <div>
             <h1 className="text-2xl font-bold">{contract.name}</h1>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
               <span className="text-sm text-gray-500">{contract.contractNo}</span>
+              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getApprovalStatusStyle(approvalStatus)}`}>
+                {approvalStatus}
+              </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{contract.type}</span>
               <span className={`text-xs px-2 py-0.5 rounded-full ${contract.status === '执行中' ? 'bg-primary-100 text-primary-700' : 'bg-gray-100 text-gray-600'}`}>
                 {contract.status}
@@ -79,20 +107,53 @@ export default function ContractDetail() {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setShowEdit(true)} className="btn-secondary">
-            <Pencil size={16} />
-            编辑
-          </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {canSubmitApproval && (
+            <button onClick={() => setShowApproval('submit')} className="btn-primary">
+              <Send size={16} />
+              提交审批
+            </button>
+          )}
+          {canApprove && (
+            <>
+              <button onClick={() => setShowApproval('approve')} className="btn-success">
+                <CheckCircle size={16} />
+                审批通过
+              </button>
+              <button onClick={() => setShowApproval('reject')} className="btn-danger">
+                <XCircle size={16} />
+                审批驳回
+              </button>
+            </>
+          )}
+          {canEdit && (
+            <button onClick={() => setShowEdit(true)} className="btn-secondary">
+              <Pencil size={16} />
+              编辑
+            </button>
+          )}
           <button onClick={handleDelete} className="btn-danger">
             删除
           </button>
         </div>
       </div>
 
+      {/* Reject Banner */}
+      {approvalStatus === '已驳回' && contract.rejectReason && (
+        <div className="bg-danger-50 border border-danger-200 rounded-lg p-4">
+          <div className="flex items-start gap-3">
+            <XCircle size={20} className="text-danger-500 mt-0.5" />
+            <div>
+              <div className="text-sm font-semibold text-danger-700">审批驳回原因</div>
+              <div className="text-sm text-danger-600 mt-1">{contract.rejectReason}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="border-b border-gray-200">
-        <div className="flex gap-6">
+        <div className="flex gap-6 flex-wrap">
           {tabs.map(tab => (
             <button
               key={tab.key}
@@ -177,21 +238,82 @@ export default function ContractDetail() {
         </div>
       )}
 
+      {activeTab === 'approvals' && (
+        <div>
+          <h3 className="text-lg font-semibold mb-4">审批记录</h3>
+          {(!contract.approvalHistory || contract.approvalHistory.length === 0) ? (
+            <div className="text-center text-gray-400 py-8 card">暂无审批记录</div>
+          ) : (
+            <div className="relative pl-6 border-l-2 border-gray-200 space-y-6">
+              {contract.approvalHistory.map((record, i) => {
+                const isApprove = record.action === '审批通过'
+                const isReject = record.action === '审批驳回'
+                const isSubmit = record.action === '提交审批'
+                return (
+                  <div key={i} className="relative">
+                    <div className={`absolute -left-[31px] w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                      isApprove ? 'bg-success-500 border-success-500' :
+                      isReject ? 'bg-danger-500 border-danger-500' :
+                      'bg-warning-500 border-warning-500'
+                    }`}>
+                      <GitCommit size={12} className="text-white" />
+                    </div>
+                    <div className="card py-4">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                          isApprove ? 'bg-success-100 text-success-700' :
+                          isReject ? 'bg-danger-100 text-danger-700' :
+                          'bg-warning-100 text-warning-700'
+                        }`}>
+                          {record.action}
+                        </span>
+                        <span className="text-xs text-gray-400 ml-auto">{moment(record.timestamp).format('YYYY-MM-DD HH:mm')}</span>
+                      </div>
+                      <div className="mt-2 text-sm">
+                        <span className="font-medium">{record.approver}</span>
+                        {record.comment && <span className="text-gray-500"> · {record.comment}</span>}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {activeTab === 'payments' && (
         <div>
           <h3 className="text-lg font-semibold mb-4">付款计划</h3>
-          <PaymentTimeline contractId={id} amount={contract.amount} />
+          {!canAddPayments && (
+            <div className="bg-warning-50 border border-warning-200 rounded-lg p-4 mb-4">
+              <div className="flex items-center gap-2 text-warning-700 text-sm">
+                <AlertTriangle size={16} />
+                <span>只有已审批的合同才能添加付款计划，当前状态：{approvalStatus}</span>
+              </div>
+            </div>
+          )}
+          <PaymentTimeline contractId={id} amount={contract.amount} canAdd={canAddPayments} />
         </div>
       )}
 
       {activeTab === 'changes' && (
         <div>
           <h3 className="text-lg font-semibold mb-4">变更记录</h3>
-          <ChangeTree contractId={id} />
+          {!canMakeChanges && (
+            <div className="bg-warning-50 border border-warning-200 rounded-lg p-4 mb-4">
+              <div className="flex items-center gap-2 text-warning-700 text-sm">
+                <AlertTriangle size={16} />
+                <span>只有已审批的合同才能发起变更，当前状态：{approvalStatus}</span>
+              </div>
+            </div>
+          )}
+          <ChangeTree contractId={id} canAdd={canMakeChanges} />
         </div>
       )}
 
       {showEdit && <ContractForm contract={contract} onClose={() => { setShowEdit(false); fetchContract() }} />}
+      {showApproval && <ApprovalDialog contract={contract} action={showApproval} onClose={handleApprovalClose} />}
     </div>
   )
 }

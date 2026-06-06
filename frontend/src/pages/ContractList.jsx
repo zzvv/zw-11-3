@@ -32,6 +32,16 @@ export default function ContractList() {
     }
   }
 
+  const getApprovalStatusStyle = (status) => {
+    switch (status) {
+      case '草稿': return 'bg-gray-100 text-gray-600'
+      case '审批中': return 'bg-warning-100 text-warning-700'
+      case '已审批': return 'bg-success-100 text-success-700'
+      case '已驳回': return 'bg-danger-100 text-danger-700'
+      default: return 'bg-gray-100 text-gray-600'
+    }
+  }
+
   const getExpiryAlert = (expiryDate, status) => {
     if (status !== '执行中') return null
     const days = moment(expiryDate).diff(moment(), 'days')
@@ -74,6 +84,9 @@ export default function ContractList() {
                       <Link to={`/contracts/${c._id}`} className="font-semibold text-gray-900 hover:text-primary-600">
                         {c.name}
                       </Link>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${getApprovalStatusStyle(c.approvalStatus || '草稿')}`}>
+                        {c.approvalStatus || '草稿'}
+                      </span>
                       <span className={`text-xs px-2 py-0.5 rounded-full ${getStatusStyle(c.status)}`}>{c.status}</span>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{c.type}</span>
                       {alert && (
@@ -97,9 +110,11 @@ export default function ContractList() {
                     <Link to={`/contracts/${c._id}`} className="p-2 text-gray-400 hover:text-primary-600 rounded-lg hover:bg-gray-50">
                       <Eye size={16} />
                     </Link>
-                    <button onClick={() => { setEditingContract(c); setShowForm(true) }} className="p-2 text-gray-400 hover:text-primary-600 rounded-lg hover:bg-gray-50">
-                      <span className="text-xs font-medium">编辑</span>
-                    </button>
+                    {((c.approvalStatus || '草稿') === '草稿' || (c.approvalStatus || '草稿') === '已驳回') && (
+                      <button onClick={() => { setEditingContract(c); setShowForm(true) }} className="p-2 text-gray-400 hover:text-primary-600 rounded-lg hover:bg-gray-50">
+                        <span className="text-xs font-medium">编辑</span>
+                      </button>
+                    )}
                     <button onClick={() => handleDelete(c._id)} className="p-2 text-gray-400 hover:text-danger-500 rounded-lg hover:bg-gray-50">
                       <Trash2 size={16} />
                     </button>

@@ -3,6 +3,7 @@ import { Search, SlidersHorizontal, X } from 'lucide-react'
 
 const contractTypes = ['采购', '销售', '劳务', '租赁']
 const contractStatuses = ['执行中', '已到期', '已终止', '已归档']
+const approvalStatuses = ['草稿', '审批中', '已审批', '已驳回']
 
 export default function FilterPanel({ onFilter }) {
   const [showFilters, setShowFilters] = useState(false)
@@ -10,6 +11,7 @@ export default function FilterPanel({ onFilter }) {
     keyword: '',
     type: '',
     status: '',
+    approvalStatus: '',
     minAmount: '',
     maxAmount: '',
     expiryStart: '',
@@ -23,7 +25,7 @@ export default function FilterPanel({ onFilter }) {
   }
 
   const handleReset = () => {
-    const empty = { keyword: '', type: '', status: '', minAmount: '', maxAmount: '', expiryStart: '', expiryEnd: '' }
+    const empty = { keyword: '', type: '', status: '', approvalStatus: '', minAmount: '', maxAmount: '', expiryStart: '', expiryEnd: '' }
     setFilters(empty)
     onFilter(empty)
   }
@@ -55,7 +57,7 @@ export default function FilterPanel({ onFilter }) {
       </div>
 
       {showFilters && (
-        <div className="card grid grid-cols-4 gap-4">
+        <div className="card grid grid-cols-5 gap-4">
           <div>
             <label className="form-label">合同类型</label>
             <select className="form-input" value={filters.type} onChange={e => handleChange('type', e.target.value)}>
@@ -68,6 +70,13 @@ export default function FilterPanel({ onFilter }) {
             <select className="form-input" value={filters.status} onChange={e => handleChange('status', e.target.value)}>
               <option value="">全部</option>
               {contractStatuses.map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="form-label">审批状态</label>
+            <select className="form-input" value={filters.approvalStatus} onChange={e => handleChange('approvalStatus', e.target.value)}>
+              <option value="">全部</option>
+              {approvalStatuses.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div>

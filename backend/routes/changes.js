@@ -20,6 +20,10 @@ router.post('/', async (req, res) => {
     const { contractId, changeType, changes, reason, changedBy } = req.body;
     const contract = await Contract.findById(contractId);
     if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+    
+    if (contract.approvalStatus !== '已审批') {
+      return res.status(400).json({ success: false, message: '只有已审批的合同才能发起变更' });
+    }
 
     const previousVersion = contract.version;
     const newVersion = previousVersion + 1;

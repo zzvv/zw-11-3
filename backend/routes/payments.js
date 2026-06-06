@@ -16,6 +16,13 @@ router.get('/contract/:contractId', async (req, res) => {
 // 创建付款计划
 router.post('/', async (req, res) => {
   try {
+    const contract = await Contract.findById(req.body.contractId);
+    if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+    
+    if (contract.approvalStatus !== '已审批') {
+      return res.status(400).json({ success: false, message: '只有已审批的合同才能添加付款计划' });
+    }
+    
     const plan = new PaymentPlan(req.body);
     await plan.save();
     res.status(201).json({ success: true, data: plan });
